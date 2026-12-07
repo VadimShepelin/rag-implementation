@@ -14,7 +14,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.io.Resource;
 
 /**
- * @Description: 先运行 ollama run qwen:7b
+ * @Description: Run "ollama run qwen:7b" first
  * @Author: jay
  * @Date: 2024/3/11 15:37
  * @Version: 1.0
@@ -38,7 +38,7 @@ class ETLPipelineTest {
 	void jsonReaderTest() {
 		JsonReader jsonReader = new JsonReader(jsonResource, "description");
 		List<Document> docs = jsonReader.get();
-		//打印docs
+		// print docs
 
 
 		for (Document doc : docs) {
@@ -52,7 +52,7 @@ class ETLPipelineTest {
 		TextReader textReader = new TextReader(textResource);
 		textReader.getCustomMetadata().put("filename", "text-source.txt");
 		List<Document> docs = textReader.get();
-		//打印docs
+		// print docs
 		for (Document doc : docs) {
 			System.out.println(doc.toString());
 		}
@@ -70,7 +70,7 @@ class ETLPipelineTest {
 						.build());
 
 		List<Document> docs = pdfReader.get();
-		//打印docs
+		// print docs
 		for (Document doc : docs) {
 			System.out.println(doc.toString());
 		}
@@ -80,7 +80,7 @@ class ETLPipelineTest {
 	void tikReaderTest() {
 		TikaDocumentReader tikaDocumentReader = new TikaDocumentReader(wordResource);
 		List<Document> docs = tikaDocumentReader.get();
-		//打印docs
+		// print docs
 		for (Document doc : docs) {
 			System.out.println(doc.toString());
 		}

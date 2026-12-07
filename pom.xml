@@ -12,7 +12,7 @@
 	<artifactId>ragdemo</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
 	<name>ai</name>
-	<description>Spring AI+Ollama+pgvector实现本地RAG</description>
+	<description>Local RAG with Spring AI + Ollama + pgvector</description>
 	<properties>
 		<java.version>17</java.version>
 		<skipTests>true</skipTests>

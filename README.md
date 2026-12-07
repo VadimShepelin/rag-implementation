@@ -1,29 +1,29 @@
 
-# Spring AI+Ollama+pgvector实现本地RAG
+# Local RAG with Spring AI + Ollama + pgvector
 
-## 前言
+## Introduction
 
-之前写过一篇[Spring AI+Ollama本地环境搭建](https://www.bxmdm.com/archives/2024030801)的文章，本篇在此基础上进一步搭建本地RAG。RAG是目前大模型应用落地的一套解决方案，中文名叫检索增强，由于大语言模型有时效性和幻觉等局限性，使用RAG方案，先利用搜索技术从本地知识中搜索出想要的相关信息，在将相关信息组成prompt中上下文的一部分，在由大模型根据prompt进行回复。本次就构建一个demo，使用RAG技术构建一个文档问答的应用。如图所示，RAG文档问答的整体流程大致分成两个阶段：
+I previously wrote an article on [setting up a local Spring AI + Ollama environment](https://www.bxmdm.com/archives/2024030801); this one builds on it to set up local RAG. RAG (Retrieval-Augmented Generation) is a common way to put LLMs to practical use. Because LLMs have limitations such as outdated knowledge and hallucinations, RAG first uses search to find relevant information in a local knowledge base, adds that information to the prompt as context, and then lets the LLM answer based on the prompt. This demo uses RAG to build a document Q&A application. As shown in the diagram, the overall document Q&A flow has two stages:
 
-1、数据准备，将待文本数据通过embedding模型转成文本向量，并存储到向量数据库中。
+1. Data preparation: text data is converted into vectors by an embedding model and stored in a vector database.
 
-2、用户提问，将用户提出的文本通过embedding模型转成问题文本向量，并在向量库中进行搜索，搜索得到一些文本段落，将搜索到的文本段落组装成prompt去调用大模型来获得答案。
+2. User question: the question is converted into a vector by the embedding model and searched in the vector store; the matching text paragraphs are assembled into a prompt, which is sent to the LLM to get the answer.
 
 ```mermaid
 graph LR  
     
-    user[User] --> question[问题]
-    doc[文本数据] --> embedding[Embedding Model]  
-    embedding --> docVector[文本向量]
-    docVector --> VectorDatabase[向量数据库]
-    question[问题] --> embedding[Embedding Model] 
-    embedding[Embedding Model]  --> questionVector[问题向量]
-    questionVector[问题向量] --> VectorDatabase[向量数据库]
-    VectorDatabase[向量数据库] --> docParagraph[文本段落]
-    docParagraph[文本段落] --> prompt[提示词]
-    prompt[提示词] --> llm[大模型]
-    llm[大模型] --> answer[答案]
-    answer[答案] --> user[User]
+    user[User] --> question[Question]
+    doc[Text data] --> embedding[Embedding Model]  
+    embedding --> docVector[Text vector]
+    docVector --> VectorDatabase[Vector database]
+    question[Question] --> embedding[Embedding Model] 
+    embedding[Embedding Model]  --> questionVector[Question vector]
+    questionVector[Question vector] --> VectorDatabase[Vector database]
+    VectorDatabase[Vector database] --> docParagraph[Text paragraphs]
+    docParagraph[Text paragraphs] --> prompt[Prompt]
+    prompt[Prompt] --> llm[LLM]
+    llm[LLM] --> answer[Answer]
+    answer[Answer] --> user[User]
     
     style doc fill:#98FB98;
     style docVector fill:#98FB98;
@@ -35,59 +35,59 @@ graph LR
     style answer fill:#FF8C00;
 ```
 
-本次demo中，整体流程的业务逻辑都通过spring ai来实现，spring ai支持调用Ollama来实现chat和embedding，支持pgvector来作为向量数据存储和搜索，所以选择的模型和数据库信息如下：
+In this demo the whole flow is implemented with Spring AI. Spring AI can call Ollama for chat and embeddings and supports pgvector for vector storage and search, so the chosen models and database are:
 
-模型运行工具：Ollama
+Model runtime: Ollama
 
-embedding模型： mofanke/dmeta-embedding-zh（中文支持比较好）
+Embedding model: mofanke/dmeta-embedding-zh (good Chinese support)
 
-大模型：qwen:7b（中文支持比较好）
+LLM: qwen:7b (good Chinese support)
 
-向量数据库：pgvector（postgresql）
+Vector database: pgvector (PostgreSQL)
 
 
 
-**工程完整代码:**
+**Full source code:**
 
 https://github.com/jianyuan1991/ragdemo
 
 https://gitee.com/jianyuan/ragdemo
 
-## 环境准备
+## Environment setup
 
-### Ollama和模型
+### Ollama and models
 
-Ollama本地部署
+Install Ollama locally
 
-下载qwen:7b:
+Download qwen:7b:
 
 ```powershell
 ollama run qwen:7b
 ```
 
-*Ollama部署和qwen模型下载可以参考[Spring AI+Ollama本地环境搭建](https://www.bxmdm.com/archives/2024030801)*
+*For installing Ollama and downloading the qwen model, see [Setting up a local Spring AI + Ollama environment](https://www.bxmdm.com/archives/2024030801)*
 
 
 
-下载embedding模型:
+Download the embedding model:
 
 ```powershell
 ollama pull  mofanke/dmeta-embedding-zh
 ```
 
-![安装dmeta-embedding-zh完成](./img/安装dmeta-embedding-zh完成.png)
+![dmeta-embedding-zh installed](./img/dmeta-embedding-zh-installed.png)
 
 
 
 ### pgvector
 
-pgvector是postgresql的一个扩展，使得postgresql能够存储和搜索向量数据，pgvector 提供 2 种类型的索引，IVFFlat 和 HNSW，都是近似最近邻 （ANN） 索引，索引可以加快搜索相似向量的速度。以下是它们的主要区别：
+pgvector is a PostgreSQL extension that lets PostgreSQL store and search vector data. pgvector provides two index types, IVFFlat and HNSW; both are approximate nearest neighbor (ANN) indexes that speed up similarity search. Their main differences:
 
-![IVFFlat和HNSW的区别](./img/IVFFlat和HNSW区别.png)
+![IVFFlat vs HNSW](./img/IVFFlat-vs-HNSW.png)
 
-另外pgvector 引入了三个可用于计算相似度的新运算符： <-> – 欧几里得距离、<#> – 负内积、<=> – 余弦距离
+pgvector also introduces three new operators for computing similarity: <-> – Euclidean distance, <#> – negative inner product, <=> – cosine distance
 
-本次demo采用docker安装pgvector:
+This demo runs pgvector in Docker:
 
 ```
 docker run --name pgvector \
@@ -98,11 +98,11 @@ docker run --name pgvector \
 
 
 
-## 业务实现
+## Implementation
 
-### 数据准备
+### Data preparation
 
-本次demo文本数据读取txt文件，spring ai中实现了TextReader用于读取txt文件，部分源码如下，比较简单，没有对文本内容进行解析（文本内容的解析在RAG中很重要，直接影像RAG中文本信息的搜索效果）。
+The demo reads text data from txt files. Spring AI ships a TextReader for txt files; part of its source is below. It is quite simple and does not parse the text content (parsing is important in RAG, as it directly affects search quality).
 
 ```java
 String document = StreamUtils.copyToString(this.resource.getInputStream(), this.charset);
@@ -114,16 +114,16 @@ this.customMetadata.put(SOURCE_METADATA, this.resource.getFilename());
 return List.of(new Document(document, this.customMetadata));
 ```
 
-本次demo重新实现TXT的读取，根据回车符对文本内容进行分段，并采用窗口模式对分段内容进行文档划分，可以先复制TextReader代码，新建“ParagraphTextReader”实现类，部分实现代码如下：
+This demo reimplements txt reading: the text is split into paragraphs by line breaks, and a sliding window groups the paragraphs into documents. You can copy the TextReader code and create a new "ParagraphTextReader" class; part of the implementation:
 
 ```java
 /**
-* 默认窗口大小，为1
+* Default window size: 1
 */
 private static final int DEFAULT_WINDOW_SIZE = 1;
 
 /**
-* 窗口大小，为段落的数量，用于滚动读取
+* Window size, in paragraphs, used for sliding-window reading
 */
 private int windowSize = DEFAULT_WINDOW_SIZE;
 
@@ -131,9 +131,9 @@ public static final String START_PARAGRAPH_NUMBER = "startParagraphNumber";
 public static final String END_PARAGRAPH_NUMBER = "endParagraphNumber";
 
 /**
-* 读取文本内容,并根据换行进行分段,采用窗口模式,窗口为段落的数量
+* Reads the text, splits it into paragraphs by line breaks and groups them with a sliding window of N paragraphs
 *
-* @return 文档信息列表
+* @return list of documents
 */
 @Override
 public List<Document> get() {
@@ -146,10 +146,10 @@ public List<Document> get() {
         this.customMetadata.put(CHARSET_METADATA, this.charset.name());
         this.customMetadata.put(SOURCE_METADATA, this.resource.getFilename());
 		
-        //文本内容根据回车符进行分段
+        // split the text into paragraphs by line breaks
         List<String> paragraphs = Arrays.asList(document.split("\n"));
 
-        //采用窗口滑动读取分段内容
+        // read the paragraphs with a sliding window
         int startIndex = 0;
         int endIndex = startIndex + this.windowSize;
         if (endIndex > paragraphs.size()) {
@@ -166,11 +166,11 @@ public List<Document> get() {
 }
 
 /**
- * 封装段落成文档
- * @param paragraphList 段落内容列表
- * @param startParagraphNum 开始段落编码
- * @param endParagraphNum 结束段落编码
- * @return 文档信息
+ * Wraps paragraphs into a document
+ * @param paragraphList list of paragraphs
+ * @param startParagraphNum number of the first paragraph
+ * @param endParagraphNum number of the last paragraph
+ * @return document
  */
 private Document toDocument(List<String> paragraphList, int startParagraphNum, int endParagraphNum) {
     Document doc = new Document(String.join("\n", paragraphList));
@@ -183,7 +183,7 @@ private Document toDocument(List<String> paragraphList, int startParagraphNum, i
 
 
 
-构建文件上传接口用来接收TXT文件，部分代码如下:
+Create a file upload endpoint that accepts txt files:
 
 ```java
 @PostMapping("/upload")
@@ -195,7 +195,7 @@ public ResponseEntity upload(@RequestBody MultipartFile file) {
 
 
 
-documentService服务中实现文件的上传解析,并使用spring ai中的VectorStore存储数据，部分代码如下:
+DocumentService handles upload and parsing and stores the data with Spring AI's VectorStore:
 
 ```java
 @Autowired
@@ -204,22 +204,22 @@ private VectorStore vectorStore;
 private static final String PATH = "D:\\demo\\ai\\path\\";
 
 /**
- * 使用spring ai解析txt文档
+ * Parses a txt document with Spring AI
  *
  * @param file
  * @throws MalformedURLException
  */
 public void uploadDocument(MultipartFile file) {
-    //保存file到本地
+    // save the file locally
     String textResource = file.getOriginalFilename();
-    //判断文件是否是TXT
+    // check that the file is a TXT
     if (!textResource.endsWith(".txt")) {
-        throw new RuntimeException("只支持txt格式文件");
+        throw new RuntimeException("Only txt files are supported");
     }
     String filepath = PATH + textResource;
     File file1 = new File(filepath);
     if(file1.exists()){
-        throw new RuntimeException("文件已存在");
+        throw new RuntimeException("File already exists");
     }
     try {
         file.transferTo(file1);
@@ -233,7 +233,7 @@ public void uploadDocument(MultipartFile file) {
 private List<Document> paragraphTextReader(File file) {
     List<Document> docs = null;
     try {
-        //这里我们设置滑动窗口大小为5
+        // sliding window size is set to 5 here
         ParagraphTextReader reader = new ParagraphTextReader(new FileUrlResource(file.toURI().toURL()), 5);
         reader.getCustomMetadata().put("filename", file.getName());
         reader.getCustomMetadata().put("filepath", file.getAbsolutePath());
@@ -247,46 +247,46 @@ private List<Document> paragraphTextReader(File file) {
 
 
 
-### 用户提问
+### User questions
 
-用户提问需要先根据问题从向量库中搜索响应的段落，由于demo中文本解析使用滑动窗口的模型进行读取，这里需要对搜索结果进行一次合并，代码部分如下：
+To answer a question, first search the vector store for matching paragraphs. Since the text was read with a sliding window, the search results need to be merged:
 
 ```java
 /**
- * 合并文档列表
- * @param documentList 文档列表
- * @return 合并后的文档列表
+ * Merges a list of documents
+ * @param documentList list of documents
+ * @return merged list of documents
  */
 private List<Document> mergeDocuments(List<Document> documentList) {
 	List<Document> mergeDocuments = new ArrayList();
-	//根据文档来源进行分组
+	// group by document source
 	Map<String, List<Document>> documentMap = documentList.stream().collect(Collectors.groupingBy(item -> ((String) item.getMetadata().get("source"))));
 	for (Entry<String, List<Document>> docListEntry : documentMap.entrySet()) {
-		//获取最大的段落结束编码
+		// get the largest end paragraph number
 		int maxParagraphNum = (int) docListEntry.getValue()
 				.stream().max(Comparator.comparing(item -> ((int) item.getMetadata().get(END_PARAGRAPH_NUMBER)))).get().getMetadata().get(END_PARAGRAPH_NUMBER);
-		//根据最大段落结束编码构建一个用于合并段落的空数组
+		// build an empty array for merging paragraphs, sized by the largest end paragraph number
 		String[] paragraphs = new String[maxParagraphNum];
-		//用于获取最小段落开始编码
+		// used to find the smallest start paragraph number
 		int minParagraphNum = maxParagraphNum;
 		for (Document document : docListEntry.getValue()) {
-			//文档内容根据回车进行分段
+			// split the document content into paragraphs by line breaks
 			String[] tempPs = document.getContent().split("\n");
-			//获取文档开始段落编码
+			// get the document's start paragraph number
 			int startParagraphNumber = (int) document.getMetadata().get(START_PARAGRAPH_NUMBER);
 			if (minParagraphNum > startParagraphNumber) {
 				minParagraphNum = startParagraphNumber;
 			}
-			//将文档段落列表拷贝到合并段落数组中
+			// copy the document's paragraphs into the merge array
 			System.arraycopy(tempPs, 0, paragraphs, startParagraphNumber-1, tempPs.length);
 		}
-		//合并段落去除空值,并组成文档内容
+		// drop empty slots and join paragraphs into the document content
 		Document mergeDoc = new Document(ArrayUtil.join(ArrayUtil.removeNull(paragraphs), "\n"));
-		//合并元数据
+		// merge metadata
 		mergeDoc.getMetadata().putAll(docListEntry.getValue().get(0).getMetadata());
-		//设置元数据:开始段落编码
+		// set metadata: start paragraph number
 		mergeDoc.getMetadata().put(START_PARAGRAPH_NUMBER, minParagraphNum);
-		//设置元数据:结束段落编码
+		// set metadata: end paragraph number
 		mergeDoc.getMetadata().put(END_PARAGRAPH_NUMBER, maxParagraphNum);
 		mergeDocuments.add(mergeDoc);
 	}
@@ -294,10 +294,10 @@ private List<Document> mergeDocuments(List<Document> documentList) {
 }
 
 /**
-	 * 根据关键词搜索向量库
+	 * Searches the vector store by keyword
 	 *
-	 * @param keyword 关键词
-	 * @return 文档列表
+	 * @param keyword search keyword
+	 * @return list of documents
 	 */
 public List<Document> search(String keyword) {
     return mergeDocuments(vectorStore.similaritySearch(keyword));
@@ -306,37 +306,37 @@ public List<Document> search(String keyword) {
 
 
 
-接下来构建封装prompt和调用大模型的方法，代码部分如下:
+Next, build the prompt and call the LLM:
 
 ```java
 /**
- * 问答,根据输入内容回答
- * @param message 输入内容
- * @return 回答内容
+ * Q&A: answers based on the input
+ * @param message user input
+ * @return answer
  */
 public String chat(String message) {
-	//查询获取文档信息
+	// search for relevant documents
 	List<Document> documents = search(message);
 	
-	//提取文本内容
+	// extract the text content
 	String content = documents.stream()
 			.map(Document::getContent)
 			.collect(Collectors.joining("\n"));
 	
-	//封装prompt并调用大模型
+	// build the prompt and call the LLM
 	String chatResponse = ollamaChatClient.call(getChatPrompt2String(message, content));
 	return chatResponse;
 }
 
 /**
- * 获取prompt
- * @param message 提问内容
- * @param context 上下文
+ * Builds the prompt
+ * @param message question
+ * @param context context
  * @return prompt
  */
 private String getChatPrompt2String(String message, String context) {
 	String promptText = """
-			请用仅用以下内容回答"%s":
+			Answer "%s" using only the following content:
 			%s
 			""";
 	return String.format(promptText, message, context);
@@ -345,7 +345,7 @@ private String getChatPrompt2String(String message, String context) {
 
 
 
-再构建一个接口用于用于提问，代码部分如下:
+Then add an endpoint for asking questions:
 
 ```java
 @GetMapping("/chat")
@@ -356,9 +356,9 @@ public ResponseEntity chat(@RequestParam String message) {
 
 
 
-配置信息
+Configuration
 
-最后需要配置文件中配置向量数据库、embedding和大模型chat信息，application.yml配置部分如下:
+Finally, configure the vector database, the embedding model and the chat model in application.yml:
 
 ```yaml
 spring:
@@ -369,7 +369,7 @@ spring:
   ai:
     vectorstore:
       pgvector:
-      	##embedding的向量维度，这里的768是根据nomic-embed-text返回的向量维度配置的
+      	## embedding vector dimensions; 768 matches the vectors returned by nomic-embed-text
         dimensions: 768
     ollama:
       base-url: http://localhost:11434
@@ -381,7 +381,7 @@ spring:
 
 
 
-测试embedding模型的向量维度可以写一个测试方法来获取，代码部分如下：
+To find the embedding model's vector dimensions, you can write a test:
 
 ```java
 @Autowired
@@ -389,7 +389,7 @@ private EmbeddingClient embeddingClient;
 
 @Test
 void embeddingDimensionsTest(){
-    //打印embedding模型的转换向量的维度
+    // print the dimensions of the embedding model's vectors
 	System.out.println(embeddingClient.dimensions());
 }
 ```
@@ -398,38 +398,38 @@ void embeddingDimensionsTest(){
 
 
 
-## 测试
+## Testing
 
-### 上传数据
+### Uploading data
 
-准备了springAI简介信息作为测试数据[Spring AI :: Spring AI Reference](https://docs.spring.io/spring-ai/reference/index.html)，翻译如下：
+The Spring AI introduction from [Spring AI :: Spring AI Reference](https://docs.spring.io/spring-ai/reference/index.html) is used as test data:
 
 ```
-Spring AI项目旨在简化包含人工智能功能的应用程序的开发，而不会造成不必要的复杂性。
-该项目从著名的 Python 项目中汲取灵感，例如 LangChain 和 LlamaIndex，但 Spring AI 并不是这些项目的直接移植。 该项目成立的信念是，下一波生成式 AI 应用程序将不仅适用于 Python 开发人员，而且将在许多编程语言中无处不在。
-Spring AI 的核心是提供抽象，作为开发 AI 应用程序的基础。 这些抽象具有多种实现，只需最少的代码更改即可轻松交换组件。
-Spring AI 提供以下功能：
-1.支持所有主要的模型提供商，如OpenAI，Microsoft，Amazon，Google和Huggingface。
-2.支持的模型类型包括聊天和文本到图像，还有更多类型正在开发中。
-3.跨 AI 提供商的可移植 API，用于聊天和嵌入模型。支持同步和流 API 选项。还支持下拉以访问特定于模型的功能。
-4.将 AI 模型输出映射到 POJO。
-5.支持所有主要的向量数据库提供商，例如 Azure Vector Search、Chroma、Milvus、Neo4j、PostgreSQL/PGVector、PineCone、Qdrant、Redis 和 Weaviate
-6.跨 Vector Store 提供程序的可移植 API，包括一个类似 SQL 的新颖元数据过滤器 API，该 API 也是可移植的。
-7.函数调用
-8.用于 AI 模型和矢量存储的 Spring Boot 自动配置和启动器。
-9.用于数据工程的 ETL 框架
-通过此功能集，您可以实现常见用例，例如“文档问答”或“与文档聊天”。
-概念部分提供了 AI 概念及其在 Spring AI 中的表示的高级概述。
-“入门”部分介绍了如何创建第一个 AI 应用程序。 后续部分将采用以代码为中心的方法深入探讨每个组件和常见用例。
+The Spring AI project aims to streamline the development of applications that incorporate artificial intelligence functionality without unnecessary complexity.
+The project draws inspiration from notable Python projects such as LangChain and LlamaIndex, but Spring AI is not a direct port of those projects. The project was founded with the belief that the next wave of Generative AI applications will not be only for Python developers but will be ubiquitous across many programming languages.
+At its core, Spring AI provides abstractions that serve as the foundation for developing AI applications. These abstractions have multiple implementations, enabling easy component swapping with minimal code changes.
+Spring AI provides the following features:
+1. Support for all major model providers such as OpenAI, Microsoft, Amazon, Google, and Huggingface.
+2. Supported model types are Chat and Text to Image, with more on the way.
+3. Portable API across AI providers for Chat and Embedding models. Both synchronous and stream API options are supported. Dropping down to access model-specific features is also supported.
+4. Mapping of AI model output to POJOs.
+5. Support for all major vector database providers such as Azure Vector Search, Chroma, Milvus, Neo4j, PostgreSQL/PGVector, PineCone, Qdrant, Redis, and Weaviate.
+6. Portable API across Vector Store providers, including a novel SQL-like metadata filter API that is also portable.
+7. Function calling.
+8. Spring Boot Auto Configuration and Starters for AI Models and Vector Stores.
+9. ETL framework for Data Engineering.
+This feature set lets you implement common use cases such as "Q&A over your documentation" or "Chat with your documentation."
+The concepts section provides a high-level overview of AI concepts and their representation in Spring AI.
+The Getting Started section shows you how to create your first AI application. Subsequent sections delve into each component and common use cases with a code-focused approach.
 ```
 
 
 
-使用postman调用接口:
+Call the endpoint with Postman:
 
-![postman测试文件上传](./img/postman测试文件上传.png)
+![Postman file upload test](./img/postman-upload-test.png)
 
-本次demo使用向量数据库问pgvector，项目启动后，spring ai会连接pgvector自动创建vector_store表，当然也手动提前创建:
+This demo uses pgvector as the vector database. On startup Spring AI connects to pgvector and creates the vector_store table automatically; you can also create it manually in advance:
 
 ```sql
 CREATE EXTENSION IF NOT EXISTS vector;
@@ -440,7 +440,7 @@ CREATE TABLE IF NOT EXISTS vector_store (
 	id uuid DEFAULT uuid_generate_v4() PRIMARY KEY,
 	content text,
 	metadata json,
-	embedding vector(768) # 768 是embedding模型nomic-embed-text的维度
+	embedding vector(768) -- 768 is the dimension of the nomic-embed-text embedding model
 );
 
 CREATE INDEX ON vector_store USING HNSW (embedding vector_cosine_ops);
@@ -448,29 +448,29 @@ CREATE INDEX ON vector_store USING HNSW (embedding vector_cosine_ops);
 
 
 
-测试过后可以连接数据库查询vector_store表的数据:
+After testing you can query the vector_store table:
 
-![pgvector数据查询](./img/pgvector数据查询.png)
-
-
-
-### 问答测试
-
-数据准备阶段已经测试完成，接下来可以测试问答，使用postman调用接口:
-
-![postman测试问答](./img/postman测试问答.png)
-
-*本地CPU运行大模型还是太慢了，一个接口跑了1分半多。*
+![pgvector data query](./img/pgvector-data-query.png)
 
 
 
-## 总结
+### Q&A test
 
-Spring AI结合Ollama和pgvector能很方便的构建一个RAG文档问答应用。RAG效果受到文档的拆分、embedding、段落搜索、prompt模板、大模型这些因素的影响，要想优化的话可以从这些方面去考虑。
+With the data prepared, test Q&A by calling the endpoint with Postman:
+
+![Postman Q&A test](./img/postman-qa-test.png)
+
+*Running an LLM on a local CPU is still too slow: one request took over a minute and a half.*
 
 
 
-**参考：**
+## Summary
+
+Spring AI with Ollama and pgvector makes it easy to build a RAG document Q&A application. RAG quality depends on document splitting, embeddings, paragraph search, the prompt template and the LLM itself; these are the places to look when optimizing.
+
+
+
+**References:**
 
 [pgvector/pgvector: Open-source vector similarity search for Postgres (github.com)](https://github.com/pgvector/pgvector)
 

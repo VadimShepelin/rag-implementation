@@ -1,0 +1,16 @@
+The Spring AI project aims to streamline the development of applications that incorporate artificial intelligence functionality without unnecessary complexity.
+The project draws inspiration from notable Python projects such as LangChain and LlamaIndex, but Spring AI is not a direct port of those projects. The project was founded with the belief that the next wave of Generative AI applications will not be only for Python developers but will be ubiquitous across many programming languages.
+At its core, Spring AI provides abstractions that serve as the foundation for developing AI applications. These abstractions have multiple implementations, enabling easy component swapping with minimal code changes.
+Spring AI provides the following features:
+1. Support for all major model providers such as OpenAI, Microsoft, Amazon, Google, and Huggingface.
+2. Supported model types are Chat and Text to Image, with more on the way.
+3. Portable API across AI providers for Chat and Embedding models. Both synchronous and stream API options are supported. Dropping down to access model-specific features is also supported.
+4. Mapping of AI model output to POJOs.
+5. Support for all major vector database providers such as Azure Vector Search, Chroma, Milvus, Neo4j, PostgreSQL/PGVector, PineCone, Qdrant, Redis, and Weaviate.
+6. Portable API across Vector Store providers, including a novel SQL-like metadata filter API that is also portable.
+7. Function calling.
+8. Spring Boot Auto Configuration and Starters for AI Models and Vector Stores.
+9. ETL framework for Data Engineering.
+This feature set lets you implement common use cases such as "Q&A over your documentation" or "Chat with your documentation."
+The concepts section provides a high-level overview of AI concepts and their representation in Spring AI.
+The Getting Started section shows you how to create your first AI application. Subsequent sections delve into each component and common use cases with a code-focused approach.

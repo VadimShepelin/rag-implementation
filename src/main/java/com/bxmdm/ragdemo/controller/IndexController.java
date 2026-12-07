@@ -24,21 +24,21 @@ public class IndexController {
 	private DocumentService documentService;
 
 
-	@Operation(summary = "上传文档")
+	@Operation(summary = "Upload document")
 	@PostMapping("/upload")
 	public ResponseEntity upload(@RequestBody MultipartFile file) {
 		documentService.uploadDocument(file);
 		return ResponseEntity.ok("success");
 	}
 
-	@Operation(summary = "搜索文档")
+	@Operation(summary = "Search documents")
 	@GetMapping("/search")
 	public ResponseEntity<List<Document>> searchDoc(@RequestParam String keyword) {
 		return ResponseEntity.ok(documentService.search(keyword));
 	}
 
 
-	@Operation(summary = "问答文档")
+	@Operation(summary = "Ask about documents")
 	@GetMapping("/chat")
 	public ResponseEntity chat(@RequestParam String message) {
 		return ResponseEntity.ok(documentService.chat(message));

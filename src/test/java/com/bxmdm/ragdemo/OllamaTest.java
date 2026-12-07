@@ -13,7 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
 /**
- * @Description: 先运行 ollama run qwen:7b
+ * @Description: Run "ollama run qwen:7b" first
  * @Author: jay
  * @Date: 2024/3/11 15:37
  * @Version: 1.0
@@ -35,7 +35,7 @@ class OllamaTest {
 	@Test
 	void ollamaChatClientTest() {
 		String message = """
-					给我讲一个java程序员的笑话吧
+					Tell me a joke about Java programmers
 				""";
 		System.out.println(ollamaChatClient.call(message));
 	}

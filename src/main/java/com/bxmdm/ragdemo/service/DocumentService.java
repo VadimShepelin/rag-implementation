@@ -22,7 +22,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * @Description: 文档服务
+ * @Description: Document service
  * @Author: jay
  * @Date: 2024/3/18 10:02
  * @Version: 1.0
@@ -39,22 +39,22 @@ public class DocumentService {
 	private static final String PATH = "D:\\demo\\ai\\path\\";
 
 	/**
-	 * 使用spring ai解析txt文档
+	 * Parses a txt document with Spring AI
 	 *
 	 * @param file
 	 * @throws MalformedURLException
 	 */
 	public void uploadDocument(MultipartFile file) {
-		//保存file到本地
+		// save the file locally
 		String textResource = file.getOriginalFilename();
-		//判断文件是否是TXT
+		// check that the file is a TXT
 		if (!textResource.endsWith(".txt")) {
-			throw new RuntimeException("只支持txt格式文件");
+			throw new RuntimeException("Only txt files are supported");
 		}
 		String filepath = PATH + textResource;
 		File file1 = new File(filepath);
 		if (file1.exists()) {
-			throw new RuntimeException("文件已存在");
+			throw new RuntimeException("File already exists");
 		}
 		try {
 			file.transferTo(file1);
@@ -79,41 +79,41 @@ public class DocumentService {
 	}
 
 	/**
-	 * 合并文档列表
+	 * Merges a list of documents
 	 *
-	 * @param documentList 文档列表
-	 * @return 合并后的文档列表
+	 * @param documentList list of documents
+	 * @return merged list of documents
 	 */
 	private List<Document> mergeDocuments(List<Document> documentList) {
 		List<Document> mergeDocuments = new ArrayList();
-		//根据文档来源进行分组
+		// group by document source
 		Map<String, List<Document>> documentMap = documentList.stream().collect(Collectors.groupingBy(item -> ((String) item.getMetadata().get("source"))));
 		for (Entry<String, List<Document>> docListEntry : documentMap.entrySet()) {
-			//获取最大的段落结束编码
+			// get the largest end paragraph number
 			int maxParagraphNum = (int) docListEntry.getValue()
 					.stream().max(Comparator.comparing(item -> ((int) item.getMetadata().get(END_PARAGRAPH_NUMBER)))).get().getMetadata().get(END_PARAGRAPH_NUMBER);
-			//根据最大段落结束编码构建一个用于合并段落的空数组
+			// build an empty array for merging paragraphs, sized by the largest end paragraph number
 			String[] paragraphs = new String[maxParagraphNum];
-			//用于获取最小段落开始编码
+			// used to find the smallest start paragraph number
 			int minParagraphNum = maxParagraphNum;
 			for (Document document : docListEntry.getValue()) {
-				//文档内容根据回车进行分段
+				// split the document content into paragraphs by line breaks
 				String[] tempPs = document.getContent().split("\n");
-				//获取文档开始段落编码
+				// get the document's start paragraph number
 				int startParagraphNumber = (int) document.getMetadata().get(START_PARAGRAPH_NUMBER);
 				if (minParagraphNum > startParagraphNumber) {
 					minParagraphNum = startParagraphNumber;
 				}
-				//将文档段落列表拷贝到合并段落数组中
+				// copy the document's paragraphs into the merge array
 				System.arraycopy(tempPs, 0, paragraphs, startParagraphNumber - 1, tempPs.length);
 			}
-			//合并段落去除空值,并组成文档内容
+			// drop empty slots and join paragraphs into the document content
 			Document mergeDoc = new Document(ArrayUtil.join(ArrayUtil.removeNull(paragraphs), "\n"));
-			//合并元数据
+			// merge metadata
 			mergeDoc.getMetadata().putAll(docListEntry.getValue().get(0).getMetadata());
-			//设置元数据:开始段落编码
+			// set metadata: start paragraph number
 			mergeDoc.getMetadata().put(START_PARAGRAPH_NUMBER, minParagraphNum);
-			//设置元数据:结束段落编码
+			// set metadata: end paragraph number
 			mergeDoc.getMetadata().put(END_PARAGRAPH_NUMBER, maxParagraphNum);
 			mergeDocuments.add(mergeDoc);
 		}
@@ -121,45 +121,45 @@ public class DocumentService {
 	}
 
 	/**
-	 * 根据关键词搜索向量库
+	 * Searches the vector store by keyword
 	 *
-	 * @param keyword 关键词
-	 * @return 文档列表
+	 * @param keyword search keyword
+	 * @return list of documents
 	 */
 	public List<Document> search(String keyword) {
 		return mergeDocuments(vectorStore.similaritySearch(keyword));
 	}
 
 	/**
-	 * 问答,根据输入内容回答
+	 * Q&A: answers based on the input
 	 *
-	 * @param message 输入内容
-	 * @return 回答内容
+	 * @param message user input
+	 * @return answer
 	 */
 	public String chat(String message) {
-		//查询获取文档信息
+		// search for relevant documents
 		List<Document> documents = search(message);
 
-		//提取文本内容
+		// extract the text content
 		String content = documents.stream()
 				.map(Document::getContent)
 				.collect(Collectors.joining("\n"));
 
-		//封装prompt并调用大模型
+		// build the prompt and call the LLM
 		String chatResponse = ollamaChatClient.call(getChatPrompt2String(message, content));
 		return chatResponse;
 	}
 
 	/**
-	 * 获取prompt
+	 * Builds the prompt
 	 *
-	 * @param message 提问内容
-	 * @param context 上下文
+	 * @param message question
+	 * @param context context
 	 * @return prompt
 	 */
 	private String getChatPrompt2String(String message, String context) {
 		String promptText = """
-				请用仅用以下内容回答"%s":
+				Answer "%s" using only the following content:
 				%s
 				""";
 		return String.format(promptText, message, context);

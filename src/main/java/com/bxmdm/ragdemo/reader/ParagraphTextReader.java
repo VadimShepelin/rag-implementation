@@ -17,7 +17,7 @@ import org.springframework.core.io.Resource;
 import org.springframework.util.StreamUtils;
 
 /**
- * @Description: text文本段落读取
+ * @Description: Paragraph-based text reader
  * @Author: jay
  * @Date: 2024/3/19 9:05
  * @Version: 1.0
@@ -39,12 +39,12 @@ public class ParagraphTextReader implements DocumentReader {
 	private Charset charset = StandardCharsets.UTF_8;
 
 	/**
-	 * 默认窗口大小，为1
+	 * Default window size: 1
 	 */
 	private static final int DEFAULT_WINDOW_SIZE = 1;
 
 	/**
-	 * 窗口大小，为段落的数量，用于滚动读取
+	 * Window size, in paragraphs, used for sliding-window reading
 	 */
 	private int windowSize = DEFAULT_WINDOW_SIZE;
 
@@ -91,9 +91,9 @@ public class ParagraphTextReader implements DocumentReader {
 	}
 
 	/**
-	 * 读取文本内容,并根据换行进行分段,采用窗口模式,窗口为段落的数量
+	 * Reads the text, splits it into paragraphs by line breaks and groups them with a sliding window of N paragraphs
 	 *
-	 * @return 文档信息列表
+	 * @return list of documents
 	 */
 	@Override
 	public List<Document> get() {
@@ -108,7 +108,7 @@ public class ParagraphTextReader implements DocumentReader {
 
 			List<String> paragraphs = Arrays.asList(document.split("\n"));
 
-			//采用窗口滑动读取
+			// read with a sliding window
 			int startIndex = 0;
 			int endIndex = startIndex + this.windowSize;
 			if (endIndex > paragraphs.size()) {
@@ -125,12 +125,12 @@ public class ParagraphTextReader implements DocumentReader {
 	}
 
 	/**
-	 * 封装段落成文档
+	 * Wraps paragraphs into a document
 	 *
-	 * @param paragraphList     段落内容列表
-	 * @param startParagraphNum 开始段落编码
-	 * @param endParagraphNum   结束段落编码
-	 * @return 文档信息
+	 * @param paragraphList     list of paragraphs
+	 * @param startParagraphNum number of the first paragraph
+	 * @param endParagraphNum   number of the last paragraph
+	 * @return document
 	 */
 	private Document toDocument(List<String> paragraphList, int startParagraphNum, int endParagraphNum) {
 		Document doc = new Document(String.join("\n", paragraphList));
