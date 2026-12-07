@@ -40,5 +40,3 @@ Set `spring.datasource.url` in `src/main/resources/application.yml` to your Post
 | `POST /api/vi/rag/upload` | Upload a `.txt` file (form field `file`) |
 | `GET /api/vi/rag/search?keyword=...` | Find relevant passages |
 | `GET /api/vi/rag/chat?message=...` | Ask a question about the uploaded documents |
-
-Based on [jianyuan1991/ragdemo](https://github.com/jianyuan1991/ragdemo), MIT.
